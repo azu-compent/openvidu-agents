@@ -766,6 +766,7 @@ def get_openai_stt_impl(agent_config) -> stt.STT:
     language = config_manager.configured_string_value("language")
     detect_language = config_manager.configured_boolean_value("detect_language")
     prompt = config_manager.configured_string_value("prompt")
+    base_url = config_manager.configured_string_value("base_url")
 
     kwargs = {
         k: v
@@ -774,6 +775,7 @@ def get_openai_stt_impl(agent_config) -> stt.STT:
             "language": language,
             "prompt": prompt,
             "detect_language": detect_language,
+            "base_url": base_url,
         }.items()
         if v is not NOT_PROVIDED
     }

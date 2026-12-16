@@ -373,6 +373,28 @@ class TestSTTImplementations(unittest.TestCase):
 
     # OpenAI STT Tests
     @patch("livekit.plugins.openai.STT")
+    def test_get_openai_stt_impl_with_base_url(self, mock_openai_stt):
+        config = {
+            "live_captions": {
+                "openai": {
+                    "api_key": "test_openai_key",
+                    "model": "ordbogen/whisper",
+                    "base_url": "https://api.odincore.ai/v1",
+                }
+            }
+        }
+        mock_openai_stt.return_value = "openai_stt_instance"
+
+        result = get_openai_stt_impl(config)
+
+        self.assertEqual(result, "openai_stt_instance")
+        mock_openai_stt.assert_called_once_with(
+            api_key="test_openai_key",
+            model="ordbogen/whisper",
+            base_url="https://api.odincore.ai/v1",
+        )
+
+    @patch("livekit.plugins.openai.STT")
     def test_get_openai_stt_impl_success(self, mock_openai_stt):
         # Arrange
         config = {

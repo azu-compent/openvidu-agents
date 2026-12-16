@@ -150,6 +150,8 @@ live_captions:
     detect_language:
     # Optional text prompt to guide the transcription. Only supported for whisper-1.
     prompt:
+    # Base URL for an OpenAI-compatible API. By default "https://api.openai.com/v1"
+    base_url:
 
   groq:
     # API key for Groq. See https://console.groq.com/keys

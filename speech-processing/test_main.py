@@ -183,5 +183,59 @@ class TestBuildPerJobConfig(unittest.TestCase):
         self.assertEqual(result["live_captions"]["azure"]["language"], "en-US")
 
 
+class TestBuildPerJobConfigProviders(unittest.TestCase):
+    def _openai_config(self):
+        return {
+            "live_captions": {
+                "provider": "openai",
+                "openai": {"api_key": "k", "model": "ordbogen/whisper"},
+            },
+        }
+
+    def test_openai_language_locale_maps_to_iso639_1(self):
+        result = _build_per_job_config(self._openai_config(), '{"language": "da-DK"}')
+        self.assertEqual(result["live_captions"]["openai"]["language"], "da")
+        self.assertEqual(result["live_captions"]["openai"]["api_key"], "k")
+        self.assertNotIn("azure", result["live_captions"])
+
+    def test_openai_language_list_enables_detection(self):
+        result = _build_per_job_config(
+            self._openai_config(), '{"language": ["en-US", "da-DK", "de-DE"]}'
+        )
+        openai = result["live_captions"]["openai"]
+        self.assertIs(openai["detect_language"], True)
+        self.assertNotIn("language", openai)
+
+    def test_openai_language_list_removes_configured_language(self):
+        cfg = self._openai_config()
+        cfg["live_captions"]["openai"]["language"] = "en"
+        result = _build_per_job_config(cfg, '{"language": ["en-US", "da-DK"]}')
+        self.assertNotIn("language", result["live_captions"]["openai"])
+        self.assertEqual(cfg["live_captions"]["openai"]["language"], "en")
+
+    def test_openai_unknown_locale_takes_primary_subtag(self):
+        result = _build_per_job_config(self._openai_config(), '{"language": "pt-BR"}')
+        self.assertEqual(result["live_captions"]["openai"]["language"], "pt")
+
+    def test_azure_provider_behaviour_unchanged(self):
+        cfg = TestBuildPerJobConfig()._base_config()
+        result = _build_per_job_config(cfg, '{"language": "da-DK"}')
+        self.assertEqual(result["live_captions"]["azure"]["language"], "da-DK")
+        self.assertNotIn("openai", result["live_captions"])
+
+    def test_provider_without_language_support_ignores_override(self):
+        cfg = {"live_captions": {"provider": "vosk", "vosk": {"model": "en"}}}
+        with self.assertLogs(level="INFO"):
+            result = _build_per_job_config(cfg, '{"language": "da-DK"}')
+        self.assertIs(result, cfg)
+
+    def test_input_config_not_mutated_openai(self):
+        cfg = self._openai_config()
+        snapshot = self._openai_config()
+        _build_per_job_config(cfg, '{"language": "da-DK"}')
+        _build_per_job_config(cfg, '{"language": ["en-US", "da-DK"]}')
+        self.assertEqual(cfg, snapshot)
+
+
 if __name__ == "__main__":
     unittest.main()

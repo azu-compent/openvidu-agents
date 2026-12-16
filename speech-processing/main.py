@@ -943,26 +943,46 @@ def _parse_job_metadata(raw):
     return out
 
 
+def _locale_to_iso639_1(code: str) -> str:
+    """Reduce a locale such as "da-DK" to its ISO-639-1 language code ("da")."""
+    return code.split("-")[0].lower()
+
+
 def _build_per_job_config(agent_config, job_metadata):
     """Return a per-job copy of agent_config with overrides applied from
     dispatch metadata. Never mutates agent_config.
 
-    Currently only the Azure provider's `language` key can be overridden;
-    other overrides can be added by extending _parse_job_metadata and the
-    branching here in tandem.
+    The `language` override is applied to the configured provider: Azure takes
+    the locale as is, OpenAI-compatible providers take an ISO-639-1 code (a list
+    of languages turns on automatic detection). Other providers ignore it.
     """
     override = _parse_job_metadata(job_metadata)
     if not override:
         # Identity return is intentional: callers must not mutate the result.
         return agent_config
 
+    # Azure was the only overridable provider before this switch, so a missing
+    # provider keeps meaning Azure.
+    provider = agent_config.get("live_captions", {}).get("provider") or "azure"
+    if provider not in ("azure", "openai"):
+        logging.info(
+            f"Ignoring job metadata 'language': not supported for provider {provider!r}"
+        )
+        return agent_config
+
     per_job = dict(agent_config)
     per_job["live_captions"] = dict(agent_config.get("live_captions", {}))
-    per_job["live_captions"]["azure"] = dict(
-        per_job["live_captions"].get("azure", {})
-    )
+    provider_config = dict(per_job["live_captions"].get(provider, {}))
+    per_job["live_captions"][provider] = provider_config
     if "language" in override:
-        per_job["live_captions"]["azure"]["language"] = override["language"]
+        language = override["language"]
+        if provider == "azure":
+            provider_config["language"] = language
+        elif isinstance(language, str):
+            provider_config["language"] = _locale_to_iso639_1(language)
+        else:
+            provider_config.pop("language", None)
+            provider_config["detect_language"] = True
     return per_job
 
 
