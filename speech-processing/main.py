@@ -1231,6 +1231,9 @@ if __name__ == "__main__":
         )
 
     server = AgentServer(
+        # Health check port. Any free one: agents share the host network, so a second
+        # agent on the same machine would fail to bind the default 8081 and exit.
+        port=0,
         job_executor_type=job_executor_type,
         **server_kwargs,
         ws_url=agent_config["ws_url"],
